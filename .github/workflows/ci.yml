@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Build and test
+    runs-on: macos-15
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Show toolchain
+        run: |
+          swift --version
+          xcodebuild -version
+
+      - name: Build (debug)
+        run: swift build
+
+      - name: Test
+        run: swift test
+
+      - name: Build (release)
+        run: swift build --configuration release
+
+      # Also exercises the icon generator and the bundle layout, so a broken
+      # packaging script cannot reach main unnoticed. Seed both superseded
+      # names so brand-migration cleanup is covered on a fresh runner too.
+      - name: Package app bundle
+        run: |
+          mkdir -p "dist/DiskSift.app" "dist/大块头.app"
+          ./scripts/build-app.sh
+
+      - name: Verify bundle
+        run: |
+          plutil -lint "dist/Disk Overview.app/Contents/Info.plist"
+          plutil -lint "dist/Disk Overview.app/Contents/Resources/en.lproj/InfoPlist.strings"
+          plutil -lint "dist/Disk Overview.app/Contents/Resources/zh-Hans.lproj/InfoPlist.strings"
+          test -f "dist/Disk Overview.app/Contents/Resources/AppIcon.icns"
+          test ! -e "dist/DiskSift.app"
+          test ! -e "dist/大块头.app"
+          codesign --verify --verbose "dist/Disk Overview.app"
+          nm "dist/Disk Overview.app/Contents/MacOS/Disk Overview" > "$RUNNER_TEMP/disk-overview-release-nm.txt"
+          if grep -Eq 'LaunchArguments|runSnapshotCapture|captureWindow' "$RUNNER_TEMP/disk-overview-release-nm.txt"; then
+            echo "Release binary contains debug snapshot symbols" >&2
+            exit 1
+          fi
+          strings "dist/Disk Overview.app/Contents/MacOS/Disk Overview" > "$RUNNER_TEMP/disk-overview-release-strings.txt"
+          if grep -Eq '/Users/|/home/|/private/var/|/var/folders/' "$RUNNER_TEMP/disk-overview-release-strings.txt"; then
+            echo "Release binary contains a machine-specific absolute path" >&2
+            exit 1
+          fi

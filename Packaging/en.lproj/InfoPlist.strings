@@ -1,0 +1,13 @@
+/* Info.plist values shown to English users: the app's name in the menu bar
+   and Finder, and the TCC permission prompts. Everything else in the app is
+   localised through the SwiftPM resource bundles; these two surfaces read
+   from the app bundle itself, so they need their own table. */
+
+"CFBundleName" = "Disk Overview";
+"CFBundleDisplayName" = "Disk Overview";
+"NSHumanReadableCopyright" = "© 2026 Disk Overview contributors · MIT License";
+"NSDesktopFolderUsageDescription" = "Disk Overview reads the Desktop folder you chose so it can measure how much space its files use.";
+"NSDocumentsFolderUsageDescription" = "Disk Overview reads the Documents folder you chose so it can measure how much space its files use.";
+"NSDownloadsFolderUsageDescription" = "Disk Overview reads the Downloads folder you chose so it can measure how much space its files use.";
+"NSRemovableVolumesUsageDescription" = "Disk Overview reads the external disk you chose so it can measure how much space its files use.";
+"NSNetworkVolumesUsageDescription" = "Disk Overview reads the network volume you chose so it can measure how much space its files use.";

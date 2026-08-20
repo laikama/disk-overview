@@ -1,0 +1,11 @@
+/* 与 Info.plist 中的中文原文一致；这份表让系统在简体中文环境下
+   明确选中中文，而不是回退到开发区域设置。 */
+
+"CFBundleName" = "Disk Overview";
+"CFBundleDisplayName" = "Disk Overview";
+"NSHumanReadableCopyright" = "© 2026 Disk Overview 贡献者 · MIT 许可证";
+"NSDesktopFolderUsageDescription" = "Disk Overview 需要读取你选择的桌面目录，才能统计文件占用空间。";
+"NSDocumentsFolderUsageDescription" = "Disk Overview 需要读取你选择的文稿目录，才能统计文件占用空间。";
+"NSDownloadsFolderUsageDescription" = "Disk Overview 需要读取你选择的下载目录，才能统计文件占用空间。";
+"NSRemovableVolumesUsageDescription" = "Disk Overview 需要读取你选择的外接磁盘，才能统计文件占用空间。";
+"NSNetworkVolumesUsageDescription" = "Disk Overview 需要读取你选择的网络磁盘，才能统计文件占用空间。";

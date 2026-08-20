@@ -1,0 +1,39 @@
+/* SpaceHogCore — English.
+   Keys are the Simplified Chinese development-language strings. */
+
+/* Item kinds */
+"文件" = "File";
+"文件夹" = "Folder";
+
+/* Scan errors */
+"所选位置不是文件夹：%@" = "That location is not a folder: %@";
+"无法读取所选文件夹：%@" = "Could not read the selected folder: %@";
+
+/* Treemap */
+"其他较小项目" = "Other smaller items";
+
+/* Notable-item chip labels */
+"Xcode 构建缓存" = "Xcode build cache";
+"iOS 模拟器" = "iOS simulators";
+"Xcode 归档" = "Xcode archives";
+"依赖缓存" = "Dependency cache";
+"Docker 数据" = "Docker data";
+"浏览器缓存" = "Browser cache";
+"应用缓存" = "App cache";
+"日志" = "Logs";
+"iOS 备份" = "iOS backup";
+"安装包" = "Installer";
+"虚拟机磁盘" = "Virtual machine disk";
+
+/* Notable-item explanations */
+"Xcode 的构建产物与索引缓存。删除后下次构建会自动重新生成，但那一次构建会明显变慢。" = "Xcode's build products and index caches. They regenerate automatically on the next build, but that build will be noticeably slower.";
+"iOS 模拟器的运行时与模拟器内的应用数据。删除后 Xcode 可以重新下载运行时，但模拟器里装过的应用和数据不会回来。" = "iOS simulator runtimes and the app data inside the simulators. Xcode can re-download the runtimes, but apps and data installed in the simulators will not come back.";
+"Xcode 归档的应用版本，用于上架分发和符号化崩溃日志。删除后无法重建，旧版本的崩溃日志可能再也无法符号化。" = "App versions archived by Xcode, used for distribution and symbolicating crash logs. They cannot be rebuilt once deleted, and crash logs from old releases may never be symbolicated again.";
+"包管理器（npm、CocoaPods、Gradle 等）下载的依赖缓存。删除后下次安装会重新联网下载，费时但无害。" = "Dependencies downloaded by package managers (npm, CocoaPods, Gradle, and the like). The next install re-downloads them — time-consuming but harmless.";
+"Docker 存放镜像、容器和卷的数据。删除会清空所有本地镜像和容器，之后需要重新拉取或构建。" = "Docker's storage for images, containers, and volumes. Deleting it wipes every local image and container; they must be pulled or built again.";
+"浏览器为加快网页加载保存的缓存。删除是安全的，浏览时会自动重建，最初打开网页会稍慢。" = "Caches the browser keeps to speed up page loads. Safe to delete — they rebuild as you browse, and pages are only slightly slower at first.";
+"应用为加快启动和运行保存的缓存。删除通常是安全的，应用会按需重建，个别应用首次启动会变慢。" = "Caches apps keep to launch and run faster. Usually safe to delete — apps rebuild them on demand, though some will start more slowly the first time.";
+"应用和系统写下的日志，用于排查问题。删除不影响正常使用，只是丢掉历史排错线索。" = "Logs written by apps and the system for troubleshooting. Deleting them does not affect normal use; you only lose historical debugging clues.";
+"通过访达（或 iTunes）保存的 iPhone/iPad 完整备份。删除后无法恢复，除非重新连接设备再备份一次。" = "Full iPhone/iPad backups made through Finder (or iTunes). Unrecoverable once deleted, unless you connect the device and back it up again.";
+"安装镜像或安装包，装好应用后通常就不再需要。删除后若要重装，需要重新下载。" = "Installer images and packages, usually no longer needed once the app is installed. To reinstall after deleting, you would have to download them again.";
+"虚拟机的磁盘映像，里面装着整个客户机系统和文件。删除等于删掉那台虚拟机，且无法重新生成。" = "A virtual machine's disk image, holding the entire guest system and its files. Deleting it deletes that machine, and it cannot be regenerated.";

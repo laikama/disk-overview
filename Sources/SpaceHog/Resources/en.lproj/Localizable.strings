@@ -1,0 +1,196 @@
+/* Disk Overview — English.
+   Keys are the Simplified Chinese development-language strings, so an
+   untranslated key falls back to readable Chinese rather than to an
+   identifier. Positional arguments are %@ and may be reordered with %1$@. */
+
+/* --- App identity --- */
+"Disk Overview，版本 %@" = "Disk Overview, version %@";
+"开发版" = "dev";
+
+/* --- Launch screen --- */
+"要盘点哪里的空间？" = "Where should we look?";
+"选择一个位置，Disk Overview 会按实际占用空间排出最大的文件和文件夹。" = "Pick a location and Disk Overview will rank the biggest files and folders by the space they actually occupy.";
+"选择其他文件夹…" = "Choose Another Folder…";
+"扫描 %@" = "Scan %@";
+"扫描%@" = "Scan %@";
+
+/* --- Quick locations --- */
+"主文件夹" = "Home";
+"下载" = "Downloads";
+"桌面" = "Desktop";
+"应用程序" = "Applications";
+"整个磁盘" = "Whole Disk";
+"其他文件夹…" = "Other Folder…";
+"选择任意文件夹 (⌘O)" = "Choose any folder (⌘O)";
+
+/* --- Sidebar --- */
+"扫描位置" = "Locations";
+"当前位置" = "Current Location";
+"扫描统计" = "Scan Stats";
+"状态" = "Status";
+"已检查" = "Examined";
+"累计占用" = "Total Size";
+"无法读取" = "Unreadable";
+"跳过链接" = "Links Skipped";
+/* "%ld 项" lives in Localizable.stringsdict for its singular/plural forms. */
+"内容已变化，重新扫描" = "Contents changed — scan again";
+"目录内容已经改变，重新扫描以更新总量" = "The folder has changed; scan again to update the totals";
+"打开设置 (⌘,)" = "Open Settings (⌘,)";
+"当前扫描位置" = "Current scan location";
+
+/* --- Scan phases --- */
+"等待扫描" = "Ready";
+"正在盘点" = "Scanning";
+"扫描完成" = "Finished";
+"已取消" = "Cancelled";
+"扫描失败" = "Failed";
+"正在扫描" = "Scanning";
+"空间盘点" = "Disk Space";
+"选择一个位置开始盘点" = "Pick a location to begin";
+" · 结果边扫边更新" = " · results update as it scans";
+" · 用时 %@" = " · took %@";
+" · 扫描已取消，显示已找到的结果" = " · cancelled; showing what was found";
+"不到 1 秒" = "under 1 second";
+"%.1f 秒" = "%.1f seconds";
+"%@ 分 %@ 秒" = "%@ min %@ s";
+
+/* --- Page header and stats --- */
+"重新扫描" = "Scan Again";
+"重新扫描当前位置 (⇧⌘R)" = "Scan this location again (⇧⌘R)";
+"停止扫描" = "Stop";
+"停止当前扫描 (⌘.)" = "Stop the current scan (⌘.)";
+"所选位置内的文件总和" = "Everything inside";
+"最大单项" = "Largest Item";
+"暂无匹配项" = "No matches yet";
+"磁盘可用" = "Disk Free";
+"已用 %@ / %@" = "%@ of %@ used";
+"无法读取磁盘容量" = "Disk capacity unavailable";
+
+/* --- Full Disk Access --- */
+"部分文件夹无法读取" = "Some folders can’t be read";
+"没有「完全磁盘访问权限」时，系统会对本应用隐藏邮件、信息、容器等目录，统计结果会偏小。" = "Without Full Disk Access, macOS hides Mail, Messages and container folders from this app, so the totals will be too low.";
+"打开系统设置" = "Open System Settings";
+"忽略此提示" = "Dismiss";
+
+/* --- Filters --- */
+"搜索名称或路径" = "Search name or path";
+"搜索扫描结果" = "Search scan results";
+"清除搜索" = "Clear search";
+"最小体积" = "Minimum size";
+"1 MB 以上" = "1 MB and up";
+"10 MB 以上" = "10 MB and up";
+"100 MB 以上" = "100 MB and up";
+"500 MB 以上" = "500 MB and up";
+"1 GB 以上" = "1 GB and up";
+"5 GB 以上" = "5 GB and up";
+"全部" = "All";
+"文件" = "Files";
+"文件夹" = "Folders";
+"列表" = "List";
+"树状图" = "Treemap";
+"%@ / %@ 项" = "%@ of %@";
+"清除筛选" = "Clear Filters";
+
+/* --- Result table --- */
+"名称" = "Name";
+"类型" = "Kind";
+"修改日期" = "Modified";
+"占用" = "Size";
+"按%@排序" = "Sort by %@";
+"降序" = "descending";
+"升序" = "ascending";
+"未启用" = "not active";
+"隐藏" = "Hidden";
+"扫描结果列表" = "Scan results";
+"%@，%@，%@" = "%@, %@, %@";
+"选择后可查看详情；双击在访达中显示" = "Select to see details; double-click to show in Finder";
+"正在查找大文件…" = "Looking for large items…";
+
+/* --- Empty states --- */
+"扫描已停止" = "Scan Stopped";
+"在找到任何大项目之前扫描就停止了。" = "The scan stopped before it found anything large.";
+"没有可以读取的内容" = "Nothing Readable Here";
+/* "这个位置里有 %ld 个项目无法读取…" lives in Localizable.stringsdict. */
+"没有找到大项目" = "Nothing Large Found";
+"这个位置里没有超过筛选下限的文件或文件夹。" = "No file or folder here is above the size filter.";
+"筛选后没有匹配项" = "No Matches";
+"扫描结果还在，只是当前搜索或筛选条件没有匹配的项目。" = "The results are still there — nothing matches the current search or filters.";
+
+/* --- Selection --- */
+"已选 %ld 项" = "%ld selected";
+"合计占用 %@" = "%@ selected";
+"取消选择" = "Deselect All";
+"全选" = "Select All";
+/* "其中 %ld 项位于已选文件夹内部…" lives in Localizable.stringsdict. */
+"还有 %ld 项…" = "and %ld more…";
+
+/* --- Item actions --- */
+"在访达中显示" = "Show in Finder";
+"在访达中显示主要项目" = "Show Primary Item in Finder";
+"快速查看" = "Quick Look";
+"用快速查看预览 (空格)" = "Preview with Quick Look (Space)";
+"拷贝路径" = "Copy Path";
+"取消" = "Cancel";
+"关闭提示" = "Dismiss message";
+
+/* --- Status messages --- */
+"已拷贝路径：%@" = "Copied path: %@";
+"未能打开所选文件夹：%@" = "Could not open that folder: %@";
+"、" = ", ";
+
+/* --- Inspector --- */
+"详情" = "Details";
+"显示或隐藏详情面板 (⌥⌘I)" = "Show or hide the details panel (⌥⌘I)";
+"隐藏详情面板 (⌥⌘I)" = "Hide the details panel (⌥⌘I)";
+"隐藏详情面板" = "Hide Details Panel";
+"显示详情面板" = "Show Details Panel";
+"选择一个项目" = "Select an Item";
+"这里会显示完整路径、占用空间和可执行的操作。" = "Its full path, size and available actions appear here.";
+"实际占用" = "Size on Disk";
+"占最大项" = "Share of Largest";
+"修改时间" = "Modified";
+"未知" = "Unknown";
+"位置" = "Location";
+"文件夹体积包含其中的内容，列表里的数值可能互相重叠，不能直接相加。" = "A folder’s size includes everything inside it, so the numbers in the list overlap and can’t simply be added up.";
+
+/* --- Toolbar, menus and dialogs --- */
+"选择文件夹" = "Choose Folder";
+"选择文件夹…" = "Choose Folder…";
+"选择要扫描的文件夹 (⌘O)" = "Choose a folder to scan (⌘O)";
+"选择要盘点的大文件夹、用户目录或外接磁盘" = "Choose a large folder, your home directory, or an external disk";
+"开始扫描" = "Scan";
+"在结果中搜索" = "Find in Results";
+"排序方式" = "Sort By";
+
+/* --- Settings --- */
+"语言" = "Language";
+"设置" = "Settings";
+
+/* --- Notable items & filters --- */
+"建议关注" = "Suggestions";
+"显示" = "Show";
+
+/* --- Duplicates --- */
+"重复" = "Duplicates";
+"查找重复文件" = "Find Duplicate Files";
+"在扫描保留的 %@ 个大文件中比较内容，找出完全相同的副本。同一文件的硬链接不会被当成重复。" = "Compares the contents of the %@ large files this scan retained and finds byte-identical copies. Hard links to one file are never counted as duplicates.";
+"开始查找" = "Start Search";
+"正在比较文件内容…" = "Comparing file contents…";
+"没有发现重复文件" = "No Duplicates Found";
+"扫描保留的大文件中没有内容完全相同的副本。" = "None of the retained large files share identical content.";
+"重新查找" = "Search Again";
+"额外副本最多占用 %@" = "Extra copies use up to %@";
+"额外占用 %@" = "%@ used by extra copies";
+"%@ 份重复，每份 %@" = "%@ copies, %@ each";
+"跟随系统" = "Follow System";
+"语言更改立即生效。" = "Language changes take effect immediately.";
+
+/* --- Failure screen --- */
+"这次没能扫描" = "That Scan Didn’t Work";
+"读取所选位置时出现问题。" = "Something went wrong reading that location.";
+"重试" = "Try Again";
+
+/* --- Treemap --- */
+"返回上一层" = "Back";
+"空间树状图，%@，%@" = "Space treemap, %@, %@";
+"%@，%@" = "%@, %@";

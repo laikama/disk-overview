@@ -1,0 +1,30 @@
+# SwiftPM
+.build/
+.swiftpm/
+Package.resolved
+
+# Build output — the app bundle is produced by scripts/build-app.sh
+dist/
+
+# Generated icon artefacts. scripts/make-icon.swift is the source of truth and
+# build-app.sh regenerates these on a fresh clone.
+Packaging/AppIcon.icns
+Packaging/AppIcon.iconset/
+
+# Xcode
+*.xcodeproj/
+*.xcworkspace/
+DerivedData/
+xcuserdata/
+
+# macOS
+.DS_Store
+
+# Working notes kept on disk for reference, not part of the published project.
+# The durable reasoning lives in DESIGN.md and DECISIONS.md instead.
+Docs/notes/
+
+# Local project-memory status files are required by the development workflow,
+# but are not part of the public product documentation.
+TASK.md
+TODO.md

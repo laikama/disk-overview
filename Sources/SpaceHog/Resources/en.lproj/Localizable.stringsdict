@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<!-- English strings whose grammar changes with the count. Keys are the
+     Simplified Chinese source strings, exactly as in Localizable.strings;
+     they reach here through LN(_:_:), which passes the count as %ld.
+     Chinese needs no counterpart file: it has no plural forms, so the key
+     itself is already the correct rendering. -->
+<dict>
+    <key>发现 %ld 组重复</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@count@</string>
+        <key>count</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key>
+            <string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key>
+            <string>ld</string>
+            <key>one</key>
+            <string>%ld duplicate group found</string>
+            <key>other</key>
+            <string>%ld duplicate groups found</string>
+        </dict>
+    </dict>
+    <key>%ld 份</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@count@</string>
+        <key>count</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key>
+            <string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key>
+            <string>ld</string>
+            <key>one</key>
+            <string>%ld copy</string>
+            <key>other</key>
+            <string>%ld copies</string>
+        </dict>
+    </dict>
+    <key>%ld 项</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@count@</string>
+        <key>count</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key>
+            <string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key>
+            <string>ld</string>
+            <key>one</key>
+            <string>%ld item</string>
+            <key>other</key>
+            <string>%ld items</string>
+        </dict>
+    </dict>
+    <key>已选 %ld 项</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@count@</string>
+        <key>count</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key>
+            <string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key>
+            <string>ld</string>
+            <key>one</key>
+            <string>%ld item selected</string>
+            <key>other</key>
+            <string>%ld items selected</string>
+        </dict>
+    </dict>
+    <key>还有 %ld 项…</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@count@</string>
+        <key>count</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key>
+            <string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key>
+            <string>ld</string>
+            <key>one</key>
+            <string>%ld more item…</string>
+            <key>other</key>
+            <string>%ld more items…</string>
+        </dict>
+    </dict>
+    <key>这个位置里有 %ld 个项目无法读取，可能需要「完全磁盘访问权限」。</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@count@</string>
+        <key>count</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key>
+            <string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key>
+            <string>ld</string>
+            <key>one</key>
+            <string>%ld item here could not be read. This location probably needs Full Disk Access.</string>
+            <key>other</key>
+            <string>%ld items here could not be read. This location probably needs Full Disk Access.</string>
+        </dict>
+    </dict>
+    <key>其中 %ld 项位于已选文件夹内部，占用已包含在上层文件夹中，不重复计算。</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@count@</string>
+        <key>count</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key>
+            <string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key>
+            <string>ld</string>
+            <key>one</key>
+            <string>%ld item is inside a selected folder, so its size is already included and not counted twice.</string>
+            <key>other</key>
+            <string>%ld items are inside selected folders, so their sizes are already included and not counted twice.</string>
+        </dict>
+    </dict>
+</dict>
+</plist>
