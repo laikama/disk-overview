@@ -92,6 +92,7 @@ private struct ScanWorker {
     private var skippedSymbolicLinkCount = 0
     private var lastProgressEmittedAt = Date.distantPast
     private var lastPreviewEmittedAt = Date.distantPast
+    private var treeRoot: DiskTreeNode?
 
     init(
         rootURL: URL,
@@ -142,7 +143,8 @@ private struct ScanWorker {
             progress: finalProgress,
             volume: volume,
             rootIdentity: rootIdentity,
-            duration: Date().timeIntervalSince(startedAt)
+            duration: Date().timeIntervalSince(startedAt),
+            tree: treeRoot
         )
     }
 
@@ -159,11 +161,20 @@ private struct ScanWorker {
             throw DirectoryScannerError.cannotReadRoot(rootURL.path)
         }
 
+        let rootNode: DiskTreeNode? = options.buildsFullTree
+            ? DiskTreeNode(
+                name: rootURL.lastPathComponent.isEmpty ? rootURL.path : rootURL.lastPathComponent,
+                allocatedSize: 0,
+                isDirectory: true,
+                isHidden: rootValues.isHidden ?? false
+            )
+            : nil
         var frames = [
             DirectoryFrame(
                 url: rootURL,
                 modifiedAt: rootValues.contentModificationDate,
-                isHidden: rootValues.isHidden ?? false
+                isHidden: rootValues.isHidden ?? false,
+                node: rootNode
             )
         ]
         recordVisit(rootURL)
@@ -183,6 +194,11 @@ private struct ScanWorker {
             finalizeLastDirectory(in: &frames)
         }
         inaccessibleItemCount = errors.count
+        if let rootNode {
+            rootNode.allocatedSize = frames[0].allocatedSize
+            rootNode.finalize()
+            treeRoot = rootNode
+        }
         return frames[0].allocatedSize
     }
 
@@ -226,7 +242,15 @@ private struct ScanWorker {
                 DirectoryFrame(
                     url: url,
                     modifiedAt: values.contentModificationDate,
-                    isHidden: values.isHidden ?? false
+                    isHidden: values.isHidden ?? false,
+                    node: options.buildsFullTree
+                        ? DiskTreeNode(
+                            name: url.lastPathComponent,
+                            allocatedSize: 0,
+                            isDirectory: true,
+                            isHidden: values.isHidden ?? false
+                        )
+                        : nil
                 )
             )
             recordVisit(url)
@@ -262,6 +286,16 @@ private struct ScanWorker {
             frames[frames.count - 1].allocatedSize,
             allocatedSize
         )
+        if let parentNode = frames[frames.count - 1].node {
+            parentNode.children.append(
+                DiskTreeNode(
+                    name: url.lastPathComponent,
+                    allocatedSize: allocatedSize,
+                    isDirectory: false,
+                    isHidden: values.isHidden ?? false
+                )
+            )
+        }
         retainCandidate(
             url: url,
             allocatedSize: allocatedSize,
@@ -275,6 +309,11 @@ private struct ScanWorker {
     private mutating func finalizeLastDirectory(in frames: inout [DirectoryFrame]) {
         guard frames.count > 1 else { return }
         let completed = frames.removeLast()
+        if let node = completed.node {
+            node.allocatedSize = completed.allocatedSize
+            node.finalize()
+            frames[frames.count - 1].node?.children.append(node)
+        }
         retainCandidate(
             url: completed.url,
             allocatedSize: completed.allocatedSize,
@@ -376,6 +415,7 @@ private struct DirectoryFrame {
     let url: URL
     let modifiedAt: Date?
     let isHidden: Bool
+    let node: DiskTreeNode?
     var allocatedSize: Int64 = 0
 }
 
