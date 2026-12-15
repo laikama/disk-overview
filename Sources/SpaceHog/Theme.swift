@@ -53,17 +53,39 @@ enum Palette {
     static let treemapStroke = adaptive(light: .hex(0x000000, alpha: 0.08), dark: .hex(0x000000, alpha: 0.34))
     static let treemapLabel = adaptive(light: .hex(0x1B1B22), dark: .hex(0xF2F2F6))
 
+    /// Laid over the hovered tile, so hovering never redraws the tiles.
+    static let treemapHover = adaptive(light: .hex(0xFFFFFF, alpha: 0.28), dark: .hex(0xFFFFFF, alpha: 0.12))
+
+    /// A nested treemap draws thousands of tiles, each asking for its fill:
+    /// building a fresh dynamic `NSColor` per tile per redraw showed up, so the
+    /// handful of distinct fills is cached.
+    @MainActor private static var treemapFillCache: [Int: Color] = [:]
+
+    @MainActor
     static func treemapFill(depth: Int, index: Int, isRemainder: Bool) -> Color {
+        let hues: [CGFloat] = [0.63, 0.505, 0.083, 0.945, 0.355, 0.775, 0.575]
+        let hueIndex = abs(index) % hues.count
+        let level = min(depth, 6)
+        let cacheKey = isRemainder ? -1 : level * 16 + hueIndex
+        if let cached = treemapFillCache[cacheKey] { return cached }
+        let color = makeTreemapFill(level: level, hue: hues[hueIndex], isRemainder: isRemainder)
+        treemapFillCache[cacheKey] = color
+        return color
+    }
+
+    private static func makeTreemapFill(level: Int, hue: CGFloat, isRemainder: Bool) -> Color {
         // The remainder box is deliberately grey: it is not a thing you can
         // act on, and colouring it would invite clicking.
         if isRemainder {
             return adaptive(light: .hex(0xE7E8ED), dark: .hex(0x303138))
         }
-        let hues: [CGFloat] = [0.63, 0.505, 0.083, 0.945, 0.355, 0.775, 0.575]
-        let hue = hues[abs(index) % hues.count]
         return Color(nsColor: NSColor(name: nil) { appearance in
             let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            let brightness: CGFloat = isDark ? (depth == 0 ? 0.44 : 0.55) : (depth == 0 ? 0.87 : 0.95)
+            // Alternate shades by nesting depth so each level stands out
+            // against the folder it is drawn inside.
+            let brightness: CGFloat = isDark
+                ? (level.isMultiple(of: 2) ? 0.40 + CGFloat(level) * 0.02 : 0.54 + CGFloat(level) * 0.02)
+                : (level.isMultiple(of: 2) ? 0.84 + CGFloat(level) * 0.015 : 0.94 + CGFloat(level) * 0.006)
             let saturation: CGFloat = isDark ? 0.44 : 0.28
             return NSColor(hue: hue, saturation: saturation, brightness: brightness, alpha: 1)
         })

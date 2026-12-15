@@ -197,6 +197,13 @@ final class ScanViewModel {
     /// The retained entries rebuilt into a browsable hierarchy for the treemap.
     var spaceTree: SpaceNode {
         if let cachedSpaceTree { return cachedSpaceTree }
+        // A finished scan carries the complete hierarchy: browse that, so every
+        // folder opens. While scanning, fall back to the retained top-N.
+        if let report, let tree = report.tree {
+            let node = SpaceNode(tree: tree, rootURL: report.rootURL)
+            cachedSpaceTree = node
+            return node
+        }
         let root = selectedFolder ?? URL(fileURLWithPath: "/")
         let tree = SpaceTree.build(
             rootURL: root,
@@ -285,6 +292,16 @@ final class ScanViewModel {
         setEntries([])
         selectedEntryID = nil
         progress = .zero
+        if let previousReport = report, previousReport.tree != nil {
+            // A full scan tree can be millions of nodes, and freeing them on the
+            // main thread is a visible hitch. Hand the last owning reference to
+            // a background task that outlives the views' caches of the old tree
+            // (they move to the new, empty one on the next render).
+            Task.detached(priority: .background) {
+                try? await Task.sleep(for: .seconds(2))
+                withExtendedLifetime(previousReport) {}
+            }
+        }
         report = nil
         errorMessage = nil
         actionMessage = nil

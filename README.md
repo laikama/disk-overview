@@ -105,7 +105,7 @@ Disk Overview 会自己检测这种情况，在结果上方给出提示，并提
 
 列表行还支持：单击选中、⌘ 单击加选、⇧ 单击选一段、双击在访达中显示、右键菜单、悬停时出现的快捷按钮，以及**直接拖到访达或程序坞**。点击列头可以按该列排序，再点一次反转顺序。
 
-树状图里：单击选中，双击文件夹下钻，`Esc` 或「返回上一层」回退，悬停显示名称和体积，右键菜单提供在访达中显示、快速查看和拷贝路径。灰色的「其他较小项目」方块代表没有被单独列出的零碎内容 —— 它存在是为了让方块面积**加起来等于**父文件夹的实际体积，而不是悄悄少掉一块。
+树状图里：文件夹会一层层嵌套画出来，空间够大就一直往里画；单击选中，双击文件夹放大到它，双击文件放大到它所在的文件夹，`Esc` 或「返回上一层」回退，悬停显示名称和体积，右键菜单提供在访达中显示、快速查看和拷贝路径。扫描完成后，**任何文件夹都能一直点到最底层**。一个文件夹里超过 200 个文件时，最小的那些会合并成一个灰色的「N 个较小文件」方块 —— 它的大小就是这些文件的合计，所以方块面积始终**加起来等于**父文件夹的实际体积。
 
 ## 安全边界
 
@@ -177,7 +177,7 @@ cp Sources/SpaceHog/Resources/en.lproj/Localizable.strings Sources/SpaceHog/Reso
 
 - 重复检测只比较扫描保留的大文件（默认前 5000 项、1 MB 以上），不做全盘哈希——那会把秒级分析变成小时级等待。「额外副本占用」按文件实际分配空间估算，因此不会把稀疏或压缩文件的逻辑长度当成占用；但两份互为 APFS 克隆的“重复”可能共享底层区块，系统没有公开 API 精确区分，所以它仍是上限。查重结果也可能随文件改写而过期；请先快速查看，再在访达中处理你确认过的文件。
 - 正式版默认使用串行遍历，优先保证跨目录硬链接、文件夹合计和前 5000 项排名完全一致。仓库保留了实验性的并行扫描器和约 2× 的性能数据，但在跨子树硬链接的祖先合计与候选补位修正完整之前，App 不会启用它。
-- 树状图基于扫描保留的前 5000 项重建层级，因此层级是**部分的**：某一项的父节点是"离它最近的、也被保留下来的祖先"。没被保留的部分会汇总进「其他较小项目」方块。
+- 树状图在扫描完成后使用完整的目录层级，需要额外内存：每个文件夹和每个被单独保留的文件各占一个节点（实测扫描 55 万项约多 70 MB）。扫描进行中，树状图仍按当时保留的前 5000 项临时重建，层级是部分的，扫描结束后自动换成完整层级。
 
 欢迎 issue 和 PR，先读一下 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
@@ -196,7 +196,7 @@ Release builds are tested and ad-hoc signed, but not Apple-notarized; macOS may 
 
 - Results stream in while the scan runs — no waiting for a full pass.
 - Folder totals are aggregated recursively, so you find the heavy directory, not just the heavy file.
-- **List, treemap and duplicates views** (⌘1/⌘2/⌘3). Box area is space used; double-click a folder to drill in, right-click to act on a tile. A grey "Other smaller items" box accounts for whatever was not retained, so the boxes always add up to the folder they describe. The duplicates view hashes the retained files on demand and groups byte-identical copies — hard links are never miscounted as duplicates.
+- **List, treemap and duplicates views** (⌘1/⌘2/⌘3). Box area is space used; folders are nested as deep as the space allows, and once a scan finishes every folder can be opened all the way down; double-click a folder to zoom into it (a file zooms to its folder), right-click to act on a tile. Past 200 files in one folder, the smallest are folded into a grey "N smaller files" box, so the boxes always add up to the folder they describe. The duplicates view hashes the retained files on demand and groups byte-identical copies — hard links are never miscounted as duplicates.
 - **Suggestions**: well-known space sinks (Xcode caches, node_modules, old installers, iOS backups…) get an advisory tag explaining what deleting them costs. It informs — it never deletes.
 - **Quick Look** with Space or ⌘Y, exactly like the Finder — inspect a file without opening it.
 - **Multi-select** with ⌘/⇧ and a nested-item-aware allocated-size total, plus one-click reveal in Finder.

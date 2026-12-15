@@ -134,21 +134,35 @@ trying to achieve, and — in §7 — what will crash if you undo it.
 - Box area is space used; children are laid out with a squarified algorithm so
   tiles stay close to square. Slice-and-dice produces slivers that cannot be
   hit with a pointer or compared by eye, which defeats the point.
-- Exactly two levels are drawn: a tile and, if it is large enough, its own
-  children inset inside it. Deeper nesting is drilled into, not rendered.
-- Each subdivided tile reserves a header strip for its own label; without it
-  the nested boxes are drawn straight over the parent's name.
-- Whatever a folder holds beyond its retained children gets an explicit grey
-  "other smaller items" box. A treemap whose boxes do not add up to the folder
-  it claims to describe is worse than no treemap. That box is deliberately
-  colourless and carries no entry, so it cannot be selected.
+- Nesting goes as deep as the space allows (SpaceSniffer style, up to 8
+  levels): any folder tile large enough has its contents drawn inside it, and
+  alternating shades separate each level from the folder it sits in. Layout is
+  breadth first under a tile budget, so when the budget runs out it is the
+  deepest detail that is dropped, never a sibling box.
+- Each subdivided tile reserves a header strip for its own label (two lines at
+  the top level, one "name  size" line deeper); without it the nested boxes are
+  drawn straight over the parent's name.
+- Once a scan finishes, the treemap browses the complete folder hierarchy
+  (`ScanReport.tree`), so every folder can be opened. While scanning it is
+  rebuilt from the retained top-N instead, and whatever a folder holds beyond
+  its retained children gets an explicit grey "other smaller items" box. In
+  the full tree the same grey box stands for the small files folded past 200
+  per folder. A treemap whose boxes do not add up to the folder it claims to
+  describe is worse than no treemap. That box is deliberately colourless and
+  carries no entry, so it cannot be selected.
+- Double-click zooms: a folder opens itself, a nested file opens the folder it
+  sits in, and a file directly in the current view is shown in the Finder.
+  The drill stack is kept as ids and resolved against the current tree, so a
+  finished scan replacing the preview tree can never leave stale boxes.
 - The whole map is one `Canvas`, not a view per tile: hundreds of rectangles
   all move together on resize, and one draw pass costs far less than hundreds
   of SwiftUI views — which also keeps §7 intact, since there is no view
   hierarchy here to invalidate.
-- The tile layout is memoised per (node, size, data version): hover highlights
-  re-evaluate the body on every pointer move, and the Canvas redraw that needs
-  is cheap while re-running the squarified layout per mouse event is not.
+- The tile layout is memoised per (node, backing tree, size, data version),
+  and the tile Canvas is an equatable view of (layout, selection): hover
+  re-evaluates the body on every pointer move, and with thousands of nested
+  tiles neither the layout nor the tile redraw is affordable per mouse event.
+  The hover highlight is a separate overlay Canvas.
 - The Canvas is one opaque blob to VoiceOver, so the top-level tiles are
   re-exposed as accessibility children positioned where they are drawn.
 

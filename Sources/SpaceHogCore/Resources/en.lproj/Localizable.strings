@@ -37,3 +37,5 @@
 "通过访达（或 iTunes）保存的 iPhone/iPad 完整备份。删除后无法恢复，除非重新连接设备再备份一次。" = "Full iPhone/iPad backups made through Finder (or iTunes). Unrecoverable once deleted, unless you connect the device and back it up again.";
 "安装镜像或安装包，装好应用后通常就不再需要。删除后若要重装，需要重新下载。" = "Installer images and packages, usually no longer needed once the app is installed. To reinstall after deleting, you would have to download them again.";
 "虚拟机的磁盘映像，里面装着整个客户机系统和文件。删除等于删掉那台虚拟机，且无法重新生成。" = "A virtual machine's disk image, holding the entire guest system and its files. Deleting it deletes that machine, and it cannot be regenerated.";
+"1 个较小文件" = "1 smaller file";
+"%ld 个较小文件" = "%ld smaller files";

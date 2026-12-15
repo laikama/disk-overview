@@ -65,6 +65,9 @@ public struct ScanOptions: Hashable, Sendable {
     public var parallelDepth: Int
     /// Worker pool width when `parallelDepth > 0`; ignored otherwise.
     public var parallelWorkers: Int
+    /// Keep the complete folder hierarchy (SpaceSniffer style) in the report,
+    /// so the treemap can open any folder. Sequential scans only.
+    public var buildsFullTree: Bool
 
     public init(
         candidateFloorBytes: Int64 = 1_000_000,
@@ -76,7 +79,8 @@ public struct ScanOptions: Hashable, Sendable {
         progressEveryItemCount: Int = 50,
         previewResultCount: Int = 120,
         parallelDepth: Int = 0,
-        parallelWorkers: Int = ProcessInfo.processInfo.activeProcessorCount
+        parallelWorkers: Int = ProcessInfo.processInfo.activeProcessorCount,
+        buildsFullTree: Bool = true
     ) {
         self.candidateFloorBytes = max(0, candidateFloorBytes)
         self.maximumResultCount = max(1, maximumResultCount)
@@ -84,6 +88,7 @@ public struct ScanOptions: Hashable, Sendable {
         self.previewResultCount = max(1, previewResultCount)
         self.parallelDepth = max(0, parallelDepth)
         self.parallelWorkers = max(1, parallelWorkers)
+        self.buildsFullTree = buildsFullTree
     }
 }
 
@@ -140,6 +145,8 @@ public struct ScanReport: Hashable, Sendable {
     public let volume: VolumeSnapshot
     public let rootIdentity: FileIdentity?
     public let duration: TimeInterval
+    /// The complete hierarchy, when the scan was asked to keep it.
+    public let tree: DiskTreeNode?
 
     public init(
         rootURL: URL,
@@ -148,8 +155,10 @@ public struct ScanReport: Hashable, Sendable {
         progress: ScanProgress,
         volume: VolumeSnapshot,
         rootIdentity: FileIdentity?,
-        duration: TimeInterval
+        duration: TimeInterval,
+        tree: DiskTreeNode? = nil
     ) {
+        self.tree = tree
         self.rootURL = rootURL
         self.entries = entries
         self.rootAllocatedBytes = rootAllocatedBytes

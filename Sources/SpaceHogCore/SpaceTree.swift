@@ -2,18 +2,61 @@ import Foundation
 
 /// One box in the treemap: a retained entry, or the "everything else" bucket
 /// that accounts for whatever a folder holds beyond the items worth listing.
-public struct SpaceNode: Identifiable, Hashable, Sendable {
+///
+/// A node is either built from the retained top-N entries (`children` stored)
+/// or backed by the scan's complete `DiskTreeNode` hierarchy, in which case its
+/// children are produced on demand so the full tree never has to be copied.
+public struct SpaceNode: Identifiable, Hashable, @unchecked Sendable {
     public let id: String
     public let name: String
     public let allocatedSize: Int64
     public let kind: DiskItemKind
-    public let entry: DiskEntry?
-    public let children: [SpaceNode]
+    private let storedEntry: DiskEntry?
+    private let storedChildren: [SpaceNode]
+    private let backing: DiskTreeNode?
+    /// The full-tree item this node stands for, when it is one. Its
+    /// `DiskEntry` is only built when something asks for it: layout touches
+    /// thousands of nodes per pass and needs none of them.
+    private let item: DiskTreeNode?
+
+    /// The on-disk item this box represents; nil for the remainder bucket and
+    /// for the scan root.
+    public var entry: DiskEntry? {
+        if let storedEntry { return storedEntry }
+        guard let item else { return nil }
+        return DiskEntry(
+            url: URL(fileURLWithPath: id, isDirectory: item.isDirectory),
+            allocatedSize: item.allocatedSize,
+            kind: kind,
+            modifiedAt: nil,
+            isHidden: item.isHidden
+        )
+    }
+
+    /// True when this box stands for a single on-disk item, without building
+    /// its `DiskEntry`.
+    public var isItem: Bool { storedEntry != nil || item != nil }
+
+    /// Identity of the full-tree folder behind this node, if any. Two nodes
+    /// with the same path from different scans differ here, which is what
+    /// layout caches must key on.
+    public var treeIdentity: ObjectIdentifier? { backing.map(ObjectIdentifier.init) }
+
+    public var children: [SpaceNode] {
+        guard let backing else { return storedChildren }
+        return backing.children.map { SpaceNode(child: $0, parentPath: id) }
+    }
+
+    /// Cheap check that does not materialise the children.
+    public var hasChildren: Bool {
+        if let backing { return !backing.children.isEmpty }
+        return !storedChildren.isEmpty
+    }
 
     /// True for the synthesized bucket standing in for everything too small to
     /// have been retained. It can be drawn, but it cannot be selected or
     /// deleted, because it does not correspond to a single item on disk.
-    public var isRemainder: Bool { entry == nil && children.isEmpty && id.hasSuffix("\u{1}remainder") }
+    public var isRemainder: Bool { !isItem && !hasChildren && id.hasSuffix("\u{1}remainder") }
 
     public init(
         id: String,
@@ -27,8 +70,53 @@ public struct SpaceNode: Identifiable, Hashable, Sendable {
         self.name = name
         self.allocatedSize = allocatedSize
         self.kind = kind
-        self.entry = entry
-        self.children = children
+        self.storedEntry = entry
+        self.storedChildren = children
+        self.backing = nil
+        self.item = nil
+    }
+
+    /// The root of a complete scan tree.
+    public init(tree: DiskTreeNode, rootURL: URL) {
+        let path = rootURL.standardizedFileURL.path
+        self.id = path
+        self.name = tree.name
+        self.allocatedSize = tree.allocatedSize
+        self.kind = .folder
+        self.storedEntry = nil
+        self.storedChildren = []
+        self.backing = tree
+        self.item = nil
+    }
+
+    private init(child: DiskTreeNode, parentPath: String) {
+        self.storedEntry = nil
+        self.storedChildren = []
+        self.allocatedSize = child.allocatedSize
+        if child.isAggregate {
+            self.id = parentPath + "/\u{1}remainder"
+            self.name = child.aggregatedFileCount == 1
+                ? L("1 个较小文件")
+                : L("%ld 个较小文件", child.aggregatedFileCount)
+            self.kind = .file
+            self.backing = nil
+            self.item = nil
+            return
+        }
+        self.id = parentPath == "/" ? "/" + child.name : parentPath + "/" + child.name
+        self.name = child.name
+        self.kind = child.isDirectory ? .folder : .file
+        self.backing = child.isDirectory ? child : nil
+        self.item = child
+    }
+
+    public static func == (lhs: SpaceNode, rhs: SpaceNode) -> Bool {
+        lhs.id == rhs.id && lhs.allocatedSize == rhs.allocatedSize && lhs.backing === rhs.backing
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+        hasher.combine(allocatedSize)
     }
 }
 

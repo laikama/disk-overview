@@ -2,7 +2,8 @@ import AppKit
 import SpaceHogCore
 import SwiftUI
 
-/// A squarified treemap of the scan, with drill-down.
+/// A squarified treemap of the scan, nested as deep as the space allows, with
+/// drill-down into any folder (SpaceSniffer style).
 ///
 /// Drawn into a single `Canvas` rather than as a view per tile: a treemap of a
 /// real home folder is hundreds of rectangles that all move together on every
@@ -12,29 +13,26 @@ import SwiftUI
 struct TreemapView: View {
     @Bindable var model: ScanViewModel
 
-    /// Drill-down stack. The root is implicit at the bottom.
-    @State private var drillPath: [SpaceNode] = []
+    /// Drill-down stack, as folder ids below the root. Ids rather than nodes:
+    /// the tree is rebuilt when a scan finishes, and every view of the stack is
+    /// resolved against the current root, so a stale node can never be shown.
+    @State private var drillIDs: [String] = []
     @State private var hoveredID: String?
     @State private var hoverPoint: CGPoint?
-    /// A plain reference type, deliberately not `@Observable`: hover updates
-    /// re-evaluate this body on every pointer move, and without the cache each
-    /// of those re-ran the full squarified layout. Mutating it during body
-    /// evaluation is safe precisely because nothing observes it.
+    /// Plain reference types, deliberately not `@Observable`: hover updates
+    /// re-evaluate this body on every pointer move, and without these caches
+    /// each of those re-ran the drill resolution and the full layout. Mutating
+    /// them during body evaluation is safe precisely because nothing observes them.
     @State private var layoutCache = TreemapLayoutCache()
+    @State private var drillResolver = DrillPathResolver()
 
     private var root: SpaceNode { model.spaceTree }
 
-    private var current: SpaceNode {
-        // Rebuilt trees produce new nodes, so the stack is re-resolved by id
-        // rather than held by value — otherwise drilling in and then letting a
-        // scan finish would leave stale boxes on screen.
-        var node = root
-        for step in drillPath {
-            guard let match = node.children.first(where: { $0.id == step.id }) else { break }
-            node = match
-        }
-        return node
+    private var drillPath: [SpaceNode] {
+        drillResolver.resolve(drillIDs, from: root, version: model.entriesVersion)
     }
+
+    private var current: SpaceNode { drillPath.last ?? root }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -42,28 +40,30 @@ struct TreemapView: View {
             Rectangle().fill(Palette.separator).frame(height: 1)
             canvas
         }
-        .onChange(of: model.entries.count) {
+        .onChange(of: model.entriesVersion) {
             // Keep the drill path only as deep as the new tree still supports.
-            drillPath = validDrillPath()
+            let resolved = drillPath.map(\.id)
+            if resolved != drillIDs { drillIDs = resolved }
         }
     }
 
     // MARK: Breadcrumb
 
     private var breadcrumb: some View {
-        HStack(spacing: 4) {
-            crumb(title: root.name, isLast: drillPath.isEmpty) { drillPath = [] }
-            ForEach(Array(drillPath.enumerated()), id: \.element.id) { index, node in
+        let path = drillPath
+        return HStack(spacing: 4) {
+            crumb(title: root.name, isLast: path.isEmpty) { drillIDs = [] }
+            ForEach(Array(path.enumerated()), id: \.element.id) { index, node in
                 Image(systemName: "chevron.right")
                     .font(.system(size: 8, weight: .semibold))
                     .foregroundStyle(.tertiary)
-                crumb(title: node.name, isLast: index == drillPath.count - 1) {
-                    drillPath = Array(drillPath.prefix(index + 1))
+                crumb(title: node.name, isLast: index == path.count - 1) {
+                    drillIDs = Array(path.prefix(index + 1).map(\.id))
                 }
             }
             Spacer(minLength: 8)
-            if !drillPath.isEmpty {
-                Button(L("返回上一层")) { drillPath.removeLast() }
+            if !path.isEmpty {
+                Button(L("返回上一层")) { drillIDs = Array(path.dropLast().map(\.id)) }
                     .buttonStyle(.subtle)
                     .keyboardShortcut(.escape, modifiers: [])
             }
@@ -91,22 +91,33 @@ struct TreemapView: View {
 
     private var canvas: some View {
         GeometryReader { proxy in
-            let tiles = layoutCache.tiles(
+            let layout = layoutCache.layout(
                 for: current,
                 in: CGRect(origin: .zero, size: proxy.size).insetBy(dx: 8, dy: 8),
                 version: model.entriesVersion
             )
-            Canvas { context, _ in
-                for tile in tiles {
-                    draw(tile, in: &context)
+            let tiles = layout.tiles
+            // The tile canvas is its own equatable view: hover changes state
+            // here on every pointer move, and redrawing thousands of tiles for
+            // that would be the dominant cost. Only the highlight redraws.
+            TreemapTilesCanvas(layoutID: layout.id, tiles: tiles, selectedIDs: model.selectedEntryIDs)
+                .equatable()
+                .overlay {
+                    Canvas { context, _ in
+                        guard let hoveredID, let tile = tiles.last(where: { $0.node.id == hoveredID }) else { return }
+                        let shape = Path(roundedRect: tile.rect.insetBy(dx: 0.5, dy: 0.5), cornerRadius: tile.depth == 0 ? 5 : 2)
+                        context.fill(shape, with: .color(Palette.treemapHover))
+                        context.stroke(shape, with: .color(Palette.brand.opacity(0.7)), lineWidth: 1.5)
+                    }
+                    .allowsHitTesting(false)
                 }
-            }
             .contentShape(.rect)
             .onContinuousHover { phase in
                 switch phase {
                 case let .active(point):
                     hoverPoint = point
-                    hoveredID = TreemapLayout.hitTest(point, in: tiles)?.node.id
+                    let id = TreemapLayout.hitTest(point, in: tiles)?.node.id
+                    if id != hoveredID { hoveredID = id }
                 case .ended:
                     hoverPoint = nil
                     hoveredID = nil
@@ -117,11 +128,11 @@ struct TreemapView: View {
             // a double-click selects on its first click, then drills in.
             .gesture(SpatialTapGesture(count: 2).onEnded { value in
                 guard let tile = TreemapLayout.hitTest(value.location, in: tiles) else { return }
-                drillIn(tile.node)
+                drillIn(tile)
             })
             .simultaneousGesture(SpatialTapGesture().onEnded { value in
                 guard let tile = TreemapLayout.hitTest(value.location, in: tiles),
-                      let entry = tile.node.entry else { return }
+                      let entry = entry(for: tile.node) else { return }
                 model.select(entry)
             })
             .contextMenu {
@@ -136,7 +147,7 @@ struct TreemapView: View {
             }
             .overlay(alignment: .topLeading) {
                 if let hoveredID,
-                   let tile = tiles.first(where: { $0.node.id == hoveredID }),
+                   let tile = tiles.last(where: { $0.node.id == hoveredID }),
                    let hoverPoint {
                     TreemapTooltip(node: tile.node)
                         .offset(
@@ -149,7 +160,7 @@ struct TreemapView: View {
             .accessibilityLabel(L("空间树状图，%@，%@", current.name, current.allocatedSize.storageText))
             // The Canvas is one opaque blob to VoiceOver; expose the top-level
             // tiles as elements positioned where they are drawn, so a VoiceOver
-            // user can read and act on the same boxes a sighted user sees.
+            // user can read, select and open the same boxes a sighted user sees.
             .accessibilityChildren {
                 ZStack(alignment: .topLeading) {
                     ForEach(Array(tiles.filter { $0.depth == 0 }.enumerated()), id: \.element.node.id) { _, tile in
@@ -158,9 +169,12 @@ struct TreemapView: View {
                             .offset(x: tile.rect.minX, y: tile.rect.minY)
                             .accessibilityElement()
                             .accessibilityLabel(L("%@，%@", tile.node.name, tile.node.allocatedSize.storageText))
-                            .accessibilityAddTraits(tile.node.entry == nil ? [] : .isButton)
+                            .accessibilityAddTraits(tile.node.isItem ? .isButton : [])
                             .accessibilityAction {
-                                if let entry = tile.node.entry { model.select(entry) }
+                                if let entry = entry(for: tile.node) { model.select(entry) }
+                            }
+                            .accessibilityAction(named: L("打开")) {
+                                drillIn(tile)
                             }
                     }
                 }
@@ -169,62 +183,96 @@ struct TreemapView: View {
         .background(Palette.surface)
     }
 
+    /// The list's own entry for this item when it has one — it carries the
+    /// modification date and file identity the full tree does not keep — and
+    /// otherwise the tree's.
+    private func entry(for node: SpaceNode) -> DiskEntry? {
+        guard node.isItem else { return nil }
+        return model.entries.first { $0.id == node.id } ?? node.entry
+    }
+
     private func hoveredEntry(in tiles: [TreemapLayout.Tile]) -> DiskEntry? {
-        guard let hoveredID else { return nil }
-        return tiles.first { $0.node.id == hoveredID }?.node.entry
+        guard let hoveredID, let tile = tiles.last(where: { $0.node.id == hoveredID }) else { return nil }
+        return entry(for: tile.node)
+    }
+
+    /// SpaceSniffer-style zoom: double-clicking a folder opens it; double-
+    /// clicking a file (or a folded bucket) opens the folder it sits in. A file
+    /// directly in the current folder has nowhere further to zoom, so it is
+    /// shown in the Finder instead.
+    private func drillIn(_ tile: TreemapLayout.Tile) {
+        let base = drillPath.map(\.id)
+        if tile.node.hasChildren {
+            drillIDs = base + tile.ancestors.map(\.id) + [tile.node.id]
+        } else if !tile.ancestors.isEmpty {
+            drillIDs = base + tile.ancestors.map(\.id)
+        } else if let entry = entry(for: tile.node) {
+            model.reveal(entry)
+        }
+    }
+}
+
+/// Draws the tiles. Equatable on the layout and the selection only, so pointer
+/// movement over the treemap never redraws it.
+private struct TreemapTilesCanvas: View, Equatable {
+    let layoutID: Int
+    let tiles: [TreemapLayout.Tile]
+    let selectedIDs: Set<String>
+
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.layoutID == rhs.layoutID && lhs.selectedIDs == rhs.selectedIDs
+    }
+
+    var body: some View {
+        Canvas { context, _ in
+            for tile in tiles {
+                draw(tile, in: &context)
+            }
+        }
     }
 
     private func draw(_ tile: TreemapLayout.Tile, in context: inout GraphicsContext) {
         let rect = tile.rect.insetBy(dx: 0.5, dy: 0.5)
         guard rect.width > 1, rect.height > 1 else { return }
 
-        let isSelected = tile.node.entry.map { model.selectedEntryIDs.contains($0.id) } ?? false
-        let isHovered = tile.node.id == hoveredID
-        var fill = Palette.treemapFill(depth: tile.depth, index: tile.colorIndex, isRemainder: tile.node.isRemainder)
-        if isSelected { fill = Palette.brand }
-        else if isHovered { fill = fill.opacity(0.82) }
+        let isSelected = selectedIDs.contains(tile.node.id)
+        let fill = isSelected
+            ? Palette.brand
+            : Palette.treemapFill(depth: tile.depth, index: tile.colorIndex, isRemainder: tile.node.isRemainder)
 
         let shape = Path(roundedRect: rect, cornerRadius: tile.depth == 0 ? 5 : 2)
         context.fill(shape, with: .color(fill))
         context.stroke(shape, with: .color(Palette.treemapStroke), lineWidth: tile.depth == 0 ? 1.5 : 0.5)
 
-        // Only top-level tiles are labelled, and only when the label fits;
-        // anything smaller becomes unreadable clutter.
-        guard tile.depth == 0,
-              rect.width > TreemapLayout.labelMinimumWidth,
-              rect.height > TreemapLayout.labelMinimumHeight else { return }
-        let name = context.resolve(
-            Text(tile.node.name)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(isSelected ? Palette.onBrand : Palette.treemapLabel)
-        )
-        let size = context.resolve(
-            Text(tile.node.allocatedSize.storageText)
-                .font(.system(size: 10))
-                .foregroundStyle(isSelected ? Palette.onBrand.opacity(0.85) : Palette.treemapLabel.opacity(0.75))
-        )
-        let inset = rect.insetBy(dx: 6, dy: 4)
-        context.draw(name, in: CGRect(x: inset.minX, y: inset.minY, width: inset.width, height: 14))
-        context.draw(size, in: CGRect(x: inset.minX, y: inset.minY + 14, width: inset.width, height: 13))
-    }
+        let labelColor = isSelected ? Palette.onBrand : Palette.treemapLabel
+        let inset = rect.insetBy(dx: tile.depth == 0 ? 6 : 4, dy: tile.depth == 0 ? 4 : 2)
 
-    private func drillIn(_ node: SpaceNode) {
-        guard !node.children.isEmpty else {
-            if let entry = node.entry { model.reveal(entry) }
-            return
+        // Two lines (name, then size) where there is room; otherwise a single
+        // "name  size" line, the way nested folder headers are drawn.
+        if rect.width > TreemapLayout.labelMinimumWidth,
+           rect.height > TreemapLayout.labelMinimumHeight,
+           tile.headerHeight == 0 || tile.headerHeight >= TreemapLayout.labelStripHeight {
+            let name = context.resolve(
+                Text(tile.node.name)
+                    .font(.system(size: tile.depth == 0 ? 11 : 10, weight: .semibold))
+                    .foregroundStyle(labelColor)
+            )
+            let size = context.resolve(
+                Text(tile.node.allocatedSize.storageText)
+                    .font(.system(size: tile.depth == 0 ? 10 : 9))
+                    .foregroundStyle(labelColor.opacity(0.75))
+            )
+            context.draw(name, in: CGRect(x: inset.minX, y: inset.minY, width: inset.width, height: 14))
+            context.draw(size, in: CGRect(x: inset.minX, y: inset.minY + 14, width: inset.width, height: 13))
+        } else if rect.width > TreemapLayout.singleLineMinimumWidth,
+                  rect.height > TreemapLayout.singleLineHeight {
+            let line = context.resolve(
+                Text("\(tile.node.name)  \(tile.node.allocatedSize.storageText)")
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundStyle(labelColor)
+            )
+            context.draw(line, in: CGRect(x: inset.minX, y: inset.minY, width: inset.width, height: 12))
         }
-        drillPath.append(node)
-    }
-
-    private func validDrillPath() -> [SpaceNode] {
-        var node = root
-        var kept: [SpaceNode] = []
-        for step in drillPath {
-            guard let match = node.children.first(where: { $0.id == step.id }), !match.children.isEmpty else { break }
-            kept.append(match)
-            node = match
-        }
-        return kept
     }
 }
 
@@ -252,85 +300,162 @@ private struct TreemapTooltip: View {
     }
 }
 
+/// Resolves the drill-down ids against the current root, memoised per (ids,
+/// data version) so pointer movement does not walk the tree again.
+final class DrillPathResolver {
+    private var key: (ids: [String], version: Int, root: String)?
+    private var cached: [SpaceNode] = []
+
+    func resolve(_ ids: [String], from root: SpaceNode, version: Int) -> [SpaceNode] {
+        if let key, key.ids == ids, key.version == version, key.root == root.id { return cached }
+        var node = root
+        var resolved: [SpaceNode] = []
+        for id in ids {
+            guard let match = node.children.first(where: { $0.id == id }), match.hasChildren else { break }
+            resolved.append(match)
+            node = match
+        }
+        key = (ids, version, root.id)
+        cached = resolved
+        return resolved
+    }
+}
+
 /// Memoises the flattened tile layout for one (node, canvas size, data
 /// version) triple. Hover highlighting re-evaluates the treemap body on every
-/// pointer move; the Canvas redraw that needs is cheap, but re-running the
-/// squarified layout for hundreds of tiles per mouse event is not.
+/// pointer move; re-running the squarified layout for thousands of tiles per
+/// mouse event is not affordable.
 final class TreemapLayoutCache {
+    struct Layout {
+        /// Changes whenever the tiles do, so the drawing view can compare cheaply.
+        let id: Int
+        let tiles: [TreemapLayout.Tile]
+    }
+
     private struct Key: Equatable {
         let nodeID: String
+        /// The full-tree folder behind the node: a rescan produces a new one
+        /// under the same path, and must not be served the old tiles.
+        let tree: ObjectIdentifier?
         let size: CGSize
         let version: Int
     }
 
     private var key: Key?
-    private var cached: [TreemapLayout.Tile] = []
+    private var cached = Layout(id: 0, tiles: [])
 
-    func tiles(for node: SpaceNode, in rect: CGRect, version: Int) -> [TreemapLayout.Tile] {
-        let newKey = Key(nodeID: node.id, size: rect.size, version: version)
+    func layout(for node: SpaceNode, in rect: CGRect, version: Int) -> Layout {
+        let newKey = Key(nodeID: node.id, tree: node.treeIdentity, size: rect.size, version: version)
         if newKey == key { return cached }
-        cached = TreemapLayout.tiles(for: node, in: rect)
+        cached = Layout(id: cached.id &+ 1, tiles: TreemapLayout.tiles(for: node, in: rect))
         key = newKey
         return cached
     }
 }
 
-/// Flattens a node into drawable tiles, one level of nesting deep.
+/// Flattens a node into drawable tiles, nested as deep as the space allows
+/// (SpaceSniffer style): every folder big enough gets a header strip with its
+/// name and its contents drawn inside it, recursively.
 enum TreemapLayout {
     struct Tile {
         let node: SpaceNode
         let rect: CGRect
         let depth: Int
         let colorIndex: Int
+        /// Folders between the current view and this tile, outermost first.
+        let ancestors: [SpaceNode]
+        /// Height of the strip reserved for this folder's label; 0 if its
+        /// contents are not drawn inside it.
+        let headerHeight: CGFloat
     }
 
     /// Nested tiles below this are drawn as a plain block instead of being
     /// subdivided — the detail would be smaller than a pixel.
-    private static let minimumSubdivisionSize: CGFloat = 44
+    private static let minimumSubdivisionSize: CGFloat = 36
+    private static let maximumDepth = 8
+    /// Upper bound on tiles per layout so a huge folder cannot stall drawing.
+    private static let tileBudget = 12_000
     /// Shared with the drawing code so the reserved strip and the text agree.
     static let labelMinimumWidth: CGFloat = 74
     static let labelMinimumHeight: CGFloat = 34
     static let labelStripHeight: CGFloat = 32
+    static let singleLineHeight: CGFloat = 15
+    static let singleLineMinimumWidth: CGFloat = 46
 
     static func tiles(for node: SpaceNode, in rect: CGRect) -> [Tile] {
-        guard rect.width > 0, rect.height > 0, !node.children.isEmpty else { return [] }
-        let rects = Treemap.layout(node.children.map(\.allocatedSize), in: rect)
-
+        guard rect.width > 0, rect.height > 0, node.hasChildren else { return [] }
         var tiles: [Tile] = []
-        tiles.reserveCapacity(node.children.count * 2)
-        for (index, child) in node.children.enumerated() {
-            let childRect = rects[index]
-            tiles.append(Tile(node: child, rect: childRect, depth: 0, colorIndex: index))
+        tiles.reserveCapacity(1024)
 
-            guard !child.children.isEmpty,
-                  childRect.width > minimumSubdivisionSize,
-                  childRect.height > minimumSubdivisionSize else { continue }
+        // Breadth first: every tile of a level is placed before anything
+        // inside it, so when the budget runs out it is the deepest detail
+        // that is dropped, never a sibling box. A parent is also always
+        // earlier in the array than its contents, which drawing and hit
+        // testing rely on.
+        struct Pending {
+            let children: [SpaceNode]
+            let rect: CGRect
+            let depth: Int
+            let colorIndex: Int?
+            let ancestors: [SpaceNode]
+        }
+        var queue = [Pending(children: node.children, rect: rect, depth: 0, colorIndex: nil, ancestors: [])]
+        var head = 0
+        while head < queue.count {
+            let pending = queue[head]
+            head += 1
+            let rects = Treemap.layout(pending.children.map(\.allocatedSize), in: pending.rect)
+            for (index, child) in pending.children.enumerated() {
+                guard pending.depth == 0 || tiles.count < tileBudget else { return tiles }
+                let childRect = rects[index]
+                guard childRect.width > 2, childRect.height > 2 else { continue }
+                let color = pending.colorIndex ?? index
+                let depth = pending.depth
 
-            // Reserve a strip at the top for the parent's own label, otherwise
-            // the nested tiles are drawn straight over it and every subdivided
-            // box ends up anonymous.
-            let headerHeight: CGFloat = childRect.width > labelMinimumWidth && childRect.height > labelMinimumHeight
-                ? labelStripHeight
-                : 3
-            let inner = CGRect(
-                x: childRect.minX + 3,
-                y: childRect.minY + headerHeight,
-                width: childRect.width - 6,
-                height: childRect.height - headerHeight - 3
-            )
-            guard inner.width > 6, inner.height > 6 else { continue }
-            let innerRects = Treemap.layout(child.children.map(\.allocatedSize), in: inner)
-            for (innerIndex, grandchild) in child.children.enumerated()
-            where innerRects[innerIndex].width > 3 && innerRects[innerIndex].height > 3 {
+                let canNest = child.hasChildren
+                    && depth < maximumDepth
+                    && childRect.width > minimumSubdivisionSize
+                    && childRect.height > minimumSubdivisionSize
+                var header: CGFloat = 0
+                if canNest {
+                    if depth == 0, childRect.width > labelMinimumWidth, childRect.height > labelMinimumHeight + 20 {
+                        header = labelStripHeight
+                    } else if childRect.width > singleLineMinimumWidth, childRect.height > singleLineHeight + 20 {
+                        header = singleLineHeight
+                    } else {
+                        header = 3
+                    }
+                }
+
                 tiles.append(
-                    Tile(node: grandchild, rect: innerRects[innerIndex], depth: 1, colorIndex: index)
+                    Tile(node: child, rect: childRect, depth: depth, colorIndex: color, ancestors: pending.ancestors, headerHeight: header)
+                )
+                guard canNest else { continue }
+
+                let pad: CGFloat = depth == 0 ? 3 : 2
+                let inner = CGRect(
+                    x: childRect.minX + pad,
+                    y: childRect.minY + header,
+                    width: childRect.width - pad * 2,
+                    height: childRect.height - header - pad
+                )
+                guard inner.width > 6, inner.height > 6 else { continue }
+                queue.append(
+                    Pending(
+                        children: child.children,
+                        rect: inner,
+                        depth: depth + 1,
+                        colorIndex: color,
+                        ancestors: pending.ancestors + [child]
+                    )
                 )
             }
         }
         return tiles
     }
 
-    /// Later tiles are drawn on top, so hit testing walks back to front.
+    /// Later tiles are drawn on top, so hit testing walks back to front and
+    /// finds the deepest tile under the point.
     static func hitTest(_ point: CGPoint, in tiles: [Tile]) -> Tile? {
         tiles.last { $0.rect.contains(point) }
     }
